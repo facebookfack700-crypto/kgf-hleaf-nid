@@ -154,7 +154,7 @@
   function defaultApiBase() {
     var h = location.hostname, p = location.protocol;
     if (p === 'file:' || h === '127.0.0.1' || h === 'localhost') { return 'http://127.0.0.1:8377/'; }
-    return '';
+    return location.origin + '/';
   }
   function apiBase() {
     var saved = (localStorage.getItem('nid_api_base') || '').trim();
