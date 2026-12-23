@@ -86,7 +86,7 @@ try {
         
         private function getCSRFToken() {
             // nidw সার্ভার মাঝেমধ্যে 500 দেয়; ব্যর্থ রেসপন্সের কুকি জার নষ্ট করে দেয়, তাই প্রতিবার নতুন জার নিয়ে চেষ্টা করা হয়
-            for ($attempt = 1; $attempt <= 5; $attempt++) {
+            for ($attempt = 1; $attempt <= 8; $attempt++) {
                 if ($attempt > 1) {
                     @unlink($this->cookie_jar);
                     $this->cookie_jar = tempnam(sys_get_temp_dir(), 'nid_cookie_');
@@ -118,8 +118,8 @@ try {
                 if (!empty($this->csrf_token)) {
                     return $this->csrf_token;
                 }
-                if ($attempt < 5) {
-                    sleep($attempt);
+                if ($attempt < 8) {
+                    sleep(min($attempt, 5));
                 }
             }
             return $this->csrf_token;
@@ -252,7 +252,7 @@ try {
             }
             
             if (empty($this->csrf_token)) {
-                return ['success' => false, 'message' => 'CSRF token not found'];
+                return ['success' => false, 'message' => 'NID সার্ভার এখন সাড়া দিচ্ছে না (সাময়িক সমস্যা) — একটু পরে আবার চেষ্টা করুন'];
             }
             
             $last_message = 'ক্যাপচা সলভ ব্যর্থ!';
