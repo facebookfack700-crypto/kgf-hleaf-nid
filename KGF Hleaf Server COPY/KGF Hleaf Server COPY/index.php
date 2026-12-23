@@ -1066,8 +1066,91 @@ try {
         ]);
     }
 
+    // ---------- NID অর্ডার প্রক্সি (voter API) ----------
+    if (strpos($request_path, '/api/nid/') === 0) {
+        $api_key = (string)($_SERVER['HTTP_X_API_KEY'] ?? ($_GET['key'] ?? ''));
+        if ($api_key === '') {
+            api_respond(400, ['success' => false, 'message' => 'x-api-key header required']);
+        }
+        $voter_base = getenv('VOTER_API_BASE') ?: 'https://all-voter.bd-voter-cloud.workers.dev';
+        $fwd_headers = ['x-api-key: ' . $api_key];
+        foreach (['x-device-fingerprint', 'x-device-model'] as $h) {
+            $server_key = 'HTTP_' . strtoupper(str_replace('-', '_', $h));
+            if (!empty($_SERVER[$server_key])) { $fwd_headers[] = $h . ': ' . $_SERVER[$server_key]; }
+        }
+
+        // POST /api/nid/order  → create-order
+        if ($request_path === '/api/nid/order') {
+            if ($request_method !== 'POST') {
+                header('Allow: POST');
+                api_respond(405, ['success' => false, 'message' => 'Use POST with JSON body {"voter_no":"...","dob":"..."}']);
+            }
+            $body = (string)file_get_contents('php://input');
+            $ch = curl_init($voter_base . '/api/v1/nid/create-order');
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $body,
+                CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json'], $fwd_headers),
+                CURLOPT_TIMEOUT => 90,
+            ]);
+            $resp = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $err = curl_error($ch);
+            curl_close($ch);
+            if ($resp === false) { api_respond(502, ['success' => false, 'message' => 'Voter API unreachable: ' . $err]); }
+            $decoded = json_decode($resp, true);
+            api_respond($code ?: 200, is_array($decoded) ? $decoded : ['success' => $code < 400, 'raw' => substr($resp, 0, 2000)]);
+        }
+
+        // GET /api/nid/orders → my-orders
+        if ($request_path === '/api/nid/orders') {
+            $ch = curl_init($voter_base . '/api/v1/nid/my-orders');
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $fwd_headers, CURLOPT_TIMEOUT => 60]);
+            $resp = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            $decoded = json_decode((string)$resp, true);
+            api_respond($code ?: 200, is_array($decoded) ? $decoded : ['success' => false, 'message' => 'Invalid upstream response']);
+        }
+
+        // GET /api/nid/user-info → user-info
+        if ($request_path === '/api/nid/user-info') {
+            $ch = curl_init($voter_base . '/api/v1/nid/user-info');
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $fwd_headers, CURLOPT_TIMEOUT => 60]);
+            $resp = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            $decoded = json_decode((string)$resp, true);
+            api_respond($code ?: 200, is_array($decoded) ? $decoded : ['success' => false, 'message' => 'Invalid upstream response']);
+        }
+
+        // GET /api/nid/download/{orderId}
+        if (preg_match('#^/api/nid/download/([^/]+)$#', $request_path, $dl)) {
+            $order_id = rawurldecode($dl[1]);
+            $ch = curl_init($voter_base . '/api/v1/nid/download/' . rawurlencode($order_id) . '?key=' . rawurlencode($api_key));
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $fwd_headers, CURLOPT_TIMEOUT => 120]);
+            $resp = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $ctype = curl_getinfo($ch, CURLINFO_CONTENT_TYPE) ?: 'application/octet-stream';
+            curl_close($ch);
+            if ($resp === false) { api_respond(502, ['success' => false, 'message' => 'Voter API unreachable']); }
+            if ($code >= 400) {
+                $decoded = json_decode((string)$resp, true);
+                api_respond($code, is_array($decoded) ? $decoded : ['success' => false, 'message' => 'Download failed']);
+            }
+            http_response_code(200);
+            header('Content-Type: ' . $ctype);
+            header('Content-Disposition: attachment; filename="nid-' . preg_replace('/[^0-9A-Za-z_-]/', '', $order_id) . '.pdf"');
+            echo $resp;
+            exit;
+        }
+
+        api_respond(404, ['success' => false, 'message' => 'Unknown NID endpoint. Available: /api/nid/order, /api/nid/orders, /api/nid/user-info, /api/nid/download/{orderId}']);
+    }
+
     if (strpos($request_path, '/api/') === 0) {
-        api_respond(404, ['success' => false, 'message' => 'Unknown API endpoint. Available: /api/lookup, /api/voter-nid, /api/face-verify']);
+        api_respond(404, ['success' => false, 'message' => 'Unknown API endpoint. Available: /api/lookup, /api/voter-nid, /api/face-verify, /api/nid/order, /api/nid/orders, /api/nid/user-info, /api/nid/download/{orderId}']);
     }
 
     $lookup = new NIDLookup();

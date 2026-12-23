@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NID অর্ডার অ্যাডমিন</title>
+<style>
+  :root{--bg:#052417;--panel:#0a3524;--panel2:#0d3f2b;--text:#e9f7ee;--muted:#9cc9b0;--accent:#00e5ff;--pink:#ff2fb9;--line:rgba(255,47,185,.28);--ok:#2ee59d;--warn:#ffc861;--err:#ff5f7a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Hind Siliguri',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  body::before{content:'';position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:44px 44px}
+  .wrap{position:relative;max-width:900px;margin:0 auto;padding:20px 16px 70px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:16px}
+  h1{margin:0;font-size:clamp(19px,4vw,26px)}
+  .tag{color:var(--muted);font-size:13px;margin-top:3px}
+  a.back{color:var(--muted);font-size:13px;text-decoration:none}
+  a.back:hover{color:var(--pink)}
+  .card{background:rgba(10,53,36,.94);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 0 18px rgba(255,47,185,.12)}
+  .card h2{margin:0 0 12px;font-size:16px;color:var(--accent)}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+  input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:15px;font-family:inherit}
+  input:focus{outline:1px solid var(--pink)}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:200px}
+  button{font-family:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 16px;font-size:14px}
+  button:hover{outline:1px solid var(--pink)}
+  button.primary{width:100%;margin-top:14px;padding:13px;font-size:16px;font-weight:700;color:#04140d;border:0;background:linear-gradient(90deg,var(--accent),var(--pink))}
+  button.primary:disabled{opacity:.55;cursor:wait}
+  button.small{padding:5px 10px;font-size:12px}
+  .status{margin-top:12px;font-size:14px;border-radius:10px;padding:10px 12px;display:none}
+  .status.show{display:block}
+  .status.ok{background:rgba(46,229,157,.08);border:1px solid rgba(46,229,157,.4);color:var(--ok)}
+  .status.error{background:rgba(255,95,122,.08);border:1px solid rgba(255,95,122,.4);color:var(--err)}
+  .status.loading{background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.35);color:var(--accent)}
+  .status.warn{background:rgba(255,200,97,.08);border:1px solid rgba(255,200,97,.4);color:var(--warn)}
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:8px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 6px;text-align:left;border-bottom:1px dashed rgba(255,255,255,.1)}
+  th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  .pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700}
+  .pill.done{background:rgba(46,229,157,.15);color:var(--ok)}
+  .pill.pending{background:rgba(255,200,97,.15);color:var(--warn)}
+  .pill.fail{background:rgba(255,95,122,.15);color:var(--err)}
+  .empty{color:var(--muted);font-size:13px;text-align:center;padding:14px 0}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:6px}
+  .kv .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .kv .v{font-size:15px;margin-top:2px}
+  code{background:#041d13;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}
+  .note{color:var(--muted);font-size:12px;line-height:1.6}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0d3f2b;border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🛠️ NID অর্ডার অ্যাডমিন</h1>
+      <div class="tag">API key দিয়ে পূর্ণ NID কপি অর্ডার, হিস্ট্রি ও ডাউনলোড</div>
+    </div>
+    <a class="back" href="./">← মূল সাইট</a>
+  </header>
+
+  <section class="card">
+    <h2>🔑 API Key</h2>
+    <label for="apiKey">voter পোর্টালের API key</label>
+    <input type="text" id="apiKey" placeholder="voter_api_..." autocomplete="off">
+    <div class="note" style="margin-top:6px">key শুধু এই ব্রাউজারে (localStorage) থাকবে — সার্ভারে সেভ হয় না।</div>
+    <div style="margin-top:10px">
+      <button class="small" id="saveKey">💾 সেভ</button>
+      <button class="small" id="checkKey">✅ প্রোফাইল চেক</button>
+      <button class="small" id="clearKey">🗑 মুছুন</button>
+    </div>
+    <div class="status" id="keyStatus"></div>
+    <div class="kv" id="userInfo"></div>
+  </section>
+
+  <section class="card">
+    <h2>📦 নতুন NID কপি অর্ডার</h2>
+    <div class="row">
+      <div>
+        <label for="orderVoterNo">ভোটার নম্বর / NID নম্বর *</label>
+        <input type="text" id="orderVoterNo" placeholder="যেমন: 670984564504" inputmode="numeric" autocomplete="off">
+      </div>
+      <div>
+        <label for="orderDob">জন্ম তারিখ (ঐচ্ছিক)</label>
+        <input type="text" id="orderDob" placeholder="YYYY-MM-DD" autocomplete="off">
+      </div>
+    </div>
+    <button class="primary" id="orderBtn">⚡ অর্ডার করুন</button>
+    <div class="status" id="orderStatus"></div>
+  </section>
+
+  <section class="card">
+    <h2>📜 অর্ডার হিস্ট্রি</h2>
+    <button class="small" id="refreshOrders">🔄 রিফ্রেশ</button>
+    <div style="overflow-x:auto;margin-top:8px">
+      <table>
+        <thead><tr><th>অর্ডার ID</th><th>ভোটার/NID</th><th>জন্মতারিখ</th><th>চার্জ</th><th>স্ট্যাটাস</th><th>অ্যাকশন</th></tr></thead>
+        <tbody id="ordersBody"><tr><td colspan="6" class="empty">key দিয়ে রিফ্রেশ করো</td></tr></tbody>
+      </table>
+    </div>
+    <div class="status" id="ordersStatus"></div>
+  </section>
+
+  <section class="card">
+    <h2>ℹ️ তথ্য</h2>
+    <div class="note">
+      অর্ডার voter সার্ভারে যায় (এই সার্ভারের <code>/api/nid/*</code> প্রক্সির মাধ্যমে)।
+      প্রতিটি অর্ডারে তোমার voter পোর্টাল ওয়ালেট থেকে চার্জ কাটা হবে।
+      শুধু নিজের বা অনুমোদিত ব্যক্তির NID কপি নাও।
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+
+  function apiBase() {
+    var saved = (localStorage.getItem('nid_api_base') || '').trim();
+    if (saved) { return saved.replace(/\/+$/, '') + '/'; }
+    var h = location.hostname, p = location.protocol;
+    if (p === 'file:' || h === '127.0.0.1' || h === 'localhost') { return 'http://127.0.0.1:8377/'; }
+    return location.origin + '/';
+  }
+
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+  function setStatus(id, kind, html) {
+    var el = $(id); el.className = 'status show ' + kind; el.innerHTML = html;
+  }
+
+  function getKey() { return (localStorage.getItem('nid_admin_key') || '').trim(); }
+
+  function deviceHeaders() {
+    return { 'x-device-fingerprint': 'web-admin', 'x-device-model': 'browser' };
+  }
+
+  function request(path, opts) {
+    opts = opts || {};
+    var key = getKey();
+    var headers = Object.assign({ 'x-api-key': key }, deviceHeaders(), opts.headers || {});
+    return fetch(apiBase() + path, Object.assign({}, opts, { headers: headers }));
+  }
+
+  $('apiKey').value = getKey();
+  $('saveKey').addEventListener('click', function () {
+    var k = $('apiKey').value.trim();
+    if (!k) { return toast('key লিখো'); }
+    localStorage.setItem('nid_admin_key', k);
+    toast('key সেভ হয়েছে');
+  });
+  $('clearKey').addEventListener('click', function () {
+    localStorage.removeItem('nid_admin_key');
+    $('apiKey').value = '';
+    $('userInfo').innerHTML = '';
+    toast('key মুছে ফেলা হয়েছে');
+  });
+
+  function loadUserInfo() {
+    if (!getKey()) { return setStatus('keyStatus', 'error', '❌ আগে API key দাও'); }
+    setStatus('keyStatus', 'loading', '<span class="spinner"></span>প্রোফাইল আনা হচ্ছে…');
+    request('api/nid/user-info').then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) {
+        if (!r.ok) { return setStatus('keyStatus', 'error', '❌ ' + (r.j.detail || r.j.message || 'প্রোফাইল পাওয়া যায়নি')); }
+        setStatus('keyStatus', 'ok', '✅ key ঠিক আছে');
+        var j = r.j;
+        var fields = [
+          ['ব্যালেন্স', j.balance !== undefined ? '৳ ' + Number(j.balance).toFixed(2) : null],
+          ['NID রেট', j.nid_rate !== undefined ? '৳ ' + Number(j.nid_rate).toFixed(2) : null],
+          ['ইউজার', j.name || j.username || null],
+          ['ডিভাইস', j.device_model || null]
+        ].filter(function (f) { return f[1]; });
+        $('userInfo').innerHTML = fields.map(function (f) {
+          return '<div><div class="k">' + f[0] + '</div><div class="v">' + String(f[1]).replace(/</g, '&lt;') + '</div></div>';
+        }).join('');
+      })
+      .catch(function (e) { setStatus('keyStatus', 'error', '❌ ' + e.message); });
+  }
+  $('checkKey').addEventListener('click', loadUserInfo);
+
+  $('orderBtn').addEventListener('click', function () {
+    if (!getKey()) { return setStatus('orderStatus', 'error', '❌ আগে API key সেভ করো'); }
+    var voterNo = $('orderVoterNo').value.trim();
+    var dob = $('orderDob').value.trim();
+    if (!voterNo) { return setStatus('orderStatus', 'error', '⚠️ ভোটার/NID নম্বর দাও'); }
+    if (!confirm('নিশ্চিত? অর্ডারে তোমার voter ওয়ালেট থেকে চার্জ কাটা হবে।')) { return; }
+    var btn = $('orderBtn'); btn.disabled = true;
+    setStatus('orderStatus', 'loading', '<span class="spinner"></span>অর্ডার পাঠানো হচ্ছে…');
+    request('api/nid/order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voter_no: voterNo, dob: dob })
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) {
+        btn.disabled = false;
+        if (!r.ok) { return setStatus('orderStatus', 'error', '❌ ' + (r.j.detail || r.j.message || 'অর্ডার হয়নি')); }
+        setStatus('orderStatus', 'ok', '🎉 অর্ডার সফল! ' + (r.j.order_id || ''));
+        $('orderVoterNo').value = ''; $('orderDob').value = '';
+        loadOrders();
+      })
+      .catch(function (e) { btn.disabled = false; setStatus('orderStatus', 'error', '❌ ' + e.message); });
+  });
+
+  function loadOrders() {
+    if (!getKey()) { return setStatus('ordersStatus', 'error', '❌ আগে API key সেভ করো'); }
+    setStatus('ordersStatus', 'loading', '<span class="spinner"></span>অর্ডার আনা হচ্ছে…');
+    request('api/nid/orders').then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) {
+        var tbody = $('ordersBody');
+        if (!r.ok) { setStatus('ordersStatus', 'error', '❌ ' + (r.j.detail || r.j.message || 'পাওয়া যায়নি')); return; }
+        var orders = r.j.orders || [];
+        if (!orders.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty">কোনো অর্ডার নেই</td></tr>'; setStatus('ordersStatus', 'ok', '✅ 0 টি অর্ডার'); return; }
+        tbody.innerHTML = '';
+        orders.forEach(function (o) {
+          var tr = document.createElement('tr');
+          var status = o.status === 'completed' ? '<span class="pill done">✅ সম্পন্ন</span>'
+            : (o.status === 'cancelled' || o.status === 'refunded') ? '<span class="pill fail">❌ বাতিল</span>'
+            : '<span class="pill pending">⏳ পেন্ডিং</span>';
+          var action = o.status === 'completed'
+            ? '<button class="small" data-dl="' + String(o.order_id).replace(/"/g, '') + '">📥 ডাউনলোড</button>' : '—';
+          tr.innerHTML = '<td><code>' + String(o.order_id || '').replace(/</g, '&lt;') + '</code></td>' +
+            '<td>' + String(o.voter_no || '').replace(/</g, '&lt;') + '</td>' +
+            '<td>' + String(o.dob || 'N/A').replace(/</g, '&lt;') + '</td>' +
+            '<td>৳ ' + (Number(o.charge) || 0).toFixed(2) + '</td>' +
+            '<td>' + status + '</td>' +
+            '<td>' + action + '</td>';
+          tbody.appendChild(tr);
+        });
+        tbody.querySelectorAll('[data-dl]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var id = b.getAttribute('data-dl');
+            window.open(apiBase() + 'api/nid/download/' + encodeURIComponent(id) + '?key=' + encodeURIComponent(getKey()), '_blank');
+          });
+        });
+        setStatus('ordersStatus', 'ok', '✅ ' + orders.length + ' টি অর্ডার');
+      })
+      .catch(function (e) { setStatus('ordersStatus', 'error', '❌ ' + e.message); });
+  }
+  $('refreshOrders').addEventListener('click', loadOrders);
+
+  if (getKey()) { loadUserInfo(); }
+})();
+</script>
+</body>
+</html>
