@@ -766,6 +766,15 @@ try {
     $request_method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $is_api_path = strpos($request_path, '/api/') === 0;
 
+    // root URL খুললে সরাসরি ওয়েবসাইট দেখানো হয় (nid/dob প্যারামিটার না থাকলে)
+    if (($request_path === '/' || $request_path === '/index.html') && $request_method === 'GET'
+        && !isset($_GET['nid']) && !isset($_GET['dob'])
+        && file_exists(__DIR__ . '/ui/index.html')) {
+        header('Content-Type: text/html; charset=utf-8');
+        readfile(__DIR__ . '/ui/index.html');
+        exit;
+    }
+
     // সুবিধার জন্য: root থেকে অ্যাডমিন প্যানেলে রিডাইরেক্ট
     if ($request_path === '/admin.html' || $request_path === '/admin') {
         header('Location: /ui/admin.html', true, 302);
