@@ -766,6 +766,12 @@ try {
     $request_method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $is_api_path = strpos($request_path, '/api/') === 0;
 
+    // সুবিধার জন্য: root থেকে অ্যাডমিন প্যানেলে রিডাইরেক্ট
+    if ($request_path === '/admin.html' || $request_path === '/admin') {
+        header('Location: /ui/admin.html', true, 302);
+        exit;
+    }
+
     $nid = $_GET['nid'] ?? '';
     $dob = $_GET['dob'] ?? '';
 
