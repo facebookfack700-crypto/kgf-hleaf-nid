@@ -1081,6 +1081,29 @@ try {
         ]);
     }
 
+    // ---------- GET /api/imei?imei=... ----------
+    if ($request_path === '/api/imei') {
+        $imei = preg_replace('/[^0-9]/', '', (string)($_GET['imei'] ?? ''));
+        if (strlen($imei) < 10 || strlen($imei) > 17) {
+            api_respond(400, ['success' => false, 'message' => 'Valid IMEI required (10–17 digits)']);
+        }
+        $imei_base = getenv('IMEI_API_BASE') ?: 'https://imei.mehedisanix.workers.dev/';
+        $ch = curl_init(rtrim($imei_base, '/') . '/?imei=' . $imei);
+        if ($ch === false) {
+            api_respond(500, ['success' => false, 'message' => 'Curl init failed']);
+        }
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30]);
+        $resp = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        if ($resp === false) {
+            api_respond(502, ['success' => false, 'message' => 'IMEI API unreachable: ' . $err]);
+        }
+        $decoded = json_decode($resp, true);
+        api_respond($code ?: 200, is_array($decoded) ? $decoded : ['success' => false, 'message' => 'Invalid upstream response']);
+    }
+
     // ---------- NID অর্ডার প্রক্সি (voter API) ----------
     if (strpos($request_path, '/api/nid/') === 0) {
         $api_key = (string)($_SERVER['HTTP_X_API_KEY'] ?? ($_GET['key'] ?? ''));
@@ -1165,7 +1188,7 @@ try {
     }
 
     if (strpos($request_path, '/api/') === 0) {
-        api_respond(404, ['success' => false, 'message' => 'Unknown API endpoint. Available: /api/lookup, /api/voter-nid, /api/face-verify, /api/nid/order, /api/nid/orders, /api/nid/user-info, /api/nid/download/{orderId}']);
+        api_respond(404, ['success' => false, 'message' => 'Unknown API endpoint. Available: /api/lookup, /api/imei, /api/voter-nid, /api/face-verify, /api/nid/order, /api/nid/orders, /api/nid/user-info, /api/nid/download/{orderId}']);
     }
 
     $lookup = new NIDLookup();

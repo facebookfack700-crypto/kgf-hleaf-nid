@@ -11,7 +11,7 @@ WORKDIR /var/www/html
 
 COPY ["KGF Hleaf Server COPY/KGF Hleaf Server COPY/index.php", "/var/www/html/index.php"]
 COPY ["KGF Hleaf Server COPY/KGF Hleaf Server COPY/Helper.php", "/var/www/html/Helper.php"]
-COPY ["ui/index.html", "/var/www/html/ui/index.html"]
+COPY ["ui", "/var/www/html/ui"]
 
 RUN mkdir -p /var/www/html/cache \
  && chown -R www-data:www-data /var/www/html
