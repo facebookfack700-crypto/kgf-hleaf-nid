@@ -1,58 +1,355 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="bn">
 <head>
 <meta charset="utf-8">
-<title>NID Lookup UI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NID তথ্য পোর্টাল</title>
 <style>
-  body{font-family:'Segoe UI',system-ui,sans-serif;background:#07301f;color:#e8f5e9;max-width:560px;margin:40px auto;padding:0 16px}
-  h1{color:#00e5ff}
-  label{display:block;margin:10px 0 4px}
-  input[type=text],input[type=date]{width:220px;padding:8px;border:1px solid #ff2fb9;border-radius:8px;background:#0b3a28;color:#e8f5e9}
-  button{padding:10px 16px;border:1px solid #00e5ff;background:#123f2e;color:#00e5ff;border-radius:8px;cursor:pointer}
-  pre{white-space:pre-wrap;background:#0b3a28;border:1px solid #ff2fb9;border-radius:8px;padding:12px;color:#e8f5e9}
-  .hint{color:#9dc7ae;font-size:13px}
+  :root{
+    --bg:#052417; --panel:#0a3524; --panel2:#0d3f2b; --text:#e9f7ee; --muted:#9cc9b0;
+    --accent:#00e5ff; --pink:#ff2fb9; --line:rgba(255,47,185,.28); --ok:#2ee59d; --warn:#ffc861; --err:#ff5f7a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:'Hind Siliguri',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);
+    background-size:44px 44px}
+  .wrap{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:20px 16px 70px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 2px 18px}
+  header h1{margin:0;font-size:clamp(20px,4vw,28px);letter-spacing:.3px}
+  header .tag{color:var(--muted);font-size:13px;margin-top:4px}
+  .badge{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--muted);background:var(--panel)}
+  .card{background:rgba(10,53,36,.94);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 0 18px rgba(255,47,185,.12);margin-bottom:16px}
+  .card h2{margin:0 0 12px;font-size:16px;color:var(--accent);letter-spacing:.3px}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+  input[type=text],input[type=url]{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:15px;font-family:inherit}
+  input:focus{outline:1px solid var(--pink)}
+  .hint{font-size:12px;color:var(--muted);margin-top:4px}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:220px}
+  button{font-family:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 16px;font-size:14px}
+  button:hover{outline:1px solid var(--pink)}
+  button.primary{width:100%;margin-top:16px;padding:13px;font-size:16px;font-weight:700;color:#04140d;border:0;
+    background:linear-gradient(90deg,var(--accent),var(--pink));letter-spacing:.3px}
+  button.primary:disabled{opacity:.55;cursor:wait}
+  button.small{padding:5px 10px;font-size:12px}
+  .status{margin-top:14px;font-size:14px;border-radius:10px;padding:10px 12px;display:none}
+  .status.show{display:block}
+  .status.loading{background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.35);color:var(--accent)}
+  .status.error{background:rgba(255,95,122,.08);border:1px solid rgba(255,95,122,.4);color:var(--err)}
+  .status.ok{background:rgba(46,229,157,.08);border:1px solid rgba(46,229,157,.4);color:var(--ok)}
+  .status.warn{background:rgba(255,200,97,.08);border:1px solid rgba(255,200,97,.4);color:var(--warn)}
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:8px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #resultCard{display:none}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:8px}
+  .field{background:var(--panel2);border:1px solid rgba(255,47,185,.15);border-radius:10px;padding:10px 12px}
+  .field .k{font-size:11px;color:var(--muted);letter-spacing:.4px;text-transform:uppercase}
+  .field .v{font-size:15px;margin-top:3px;word-break:break-word}
+  .field.wide{grid-column:1/-1}
+  .headline{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .headline .who{font-size:18px;font-weight:700}
+  .headline .sub{font-size:12px;color:var(--muted);margin-top:3px}
+  details{margin-top:12px}
+  summary{cursor:pointer;color:var(--muted);font-size:13px}
+  pre{background:#041d13;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px;overflow:auto;max-height:320px}
+  .hist{list-style:none;padding:0;margin:0}
+  .hist li{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px dashed rgba(255,255,255,.08);padding:8px 2px;font-size:13px}
+  .hist li:last-child{border-bottom:0}
+  .hist .meta{color:var(--muted);font-size:12px}
+  .hist button{padding:3px 8px;font-size:12px}
+  .empty{color:var(--muted);font-size:13px}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding-top:8px}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0d3f2b;border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
+  .toast.show{opacity:1}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted);cursor:pointer;background:var(--panel)}
+  .chip:hover{color:var(--pink);border-color:var(--pink)}
 </style>
 </head>
 <body>
-<h1>NID Lookup</h1>
-<p class="hint">Enter an NID number and date of birth, then submit. The lookup is sent to the local KGF Hleaf Server API.</p>
-<form id="f">
-  <label for="nid">NID number</label>
-  <input type="text" id="nid" placeholder="7314475786">
-  <label for="dob">Date of birth</label>
-  <input type="date" id="dob">
-  <button type="submit">Lookup</button>
-</form>
-<pre id="out">Response will appear here…</pre>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🪪 NID তথ্য পোর্টাল</h1>
+      <div class="tag">NID / ভোটার নম্বর + জন্মতারিখ দিয়ে তথ্য খুঁজুন</div>
+    </div>
+    <div class="badge" id="apiBadge">API: …</div>
+  </header>
+
+  <section class="card">
+    <h2>🔎 অনুসন্ধান</h2>
+    <div class="row">
+      <div>
+        <label for="nid">NID / ভোটার নম্বর</label>
+        <input type="text" id="nid" inputmode="numeric" placeholder="যেমন: 670 984 564 504" autocomplete="off">
+        <div class="hint">স্পেস/ড্যাশ এবং বাংলা সংখ্যাও গ্রহণযোগ্য</div>
+      </div>
+      <div>
+        <label for="dob">জন্মতারিখ</label>
+        <input type="text" id="dob" placeholder="YYYY-MM-DD বা DD/MM/YYYY" autocomplete="off">
+        <div class="chips">
+          <span class="chip" data-dob="YYYY-MM-DD">YYYY-MM-DD</span>
+          <span class="chip" data-dob="DD/MM/YYYY">DD/MM/YYYY</span>
+        </div>
+      </div>
+    </div>
+    <button class="primary" id="searchBtn">🔍 তথ্য খুঁজুন</button>
+    <div class="status" id="status"></div>
+  </section>
+
+  <section class="card" id="resultCard">
+    <div class="headline">
+      <div>
+        <div class="who" id="resTitle">ফলাফল</div>
+        <div class="sub" id="resSub"></div>
+      </div>
+      <div>
+        <button class="small" id="copyBtn">📋 JSON কপি</button>
+      </div>
+    </div>
+    <div class="grid" id="resGrid"></div>
+    <details>
+      <summary>কাঁচা JSON দেখুন</summary>
+      <pre id="rawJson"></pre>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>🕘 সাম্প্রতিক অনুসন্ধান</h2>
+    <ul class="hist" id="histList"></ul>
+    <div style="margin-top:10px"><button class="small" id="clearHist">🗑 সব মুছুন</button></div>
+  </section>
+
+  <section class="card">
+    <h2>⚙️ সেটিংস</h2>
+    <label for="apiBase">API Base URL (খালি রাখলে অটো)</label>
+    <input type="url" id="apiBase" placeholder="https://kgf-hleaf-nid.onrender.com/">
+    <div class="hint">লোকালে খালি রাখলে http://127.0.0.1:8377/ ব্যবহার হবে</div>
+    <div style="margin-top:10px"><button class="small" id="saveApi">💾 সেভ</button> <button class="small" id="resetApi">↩️ রিসেট</button></div>
+  </section>
+
+  <footer>KING FORHAD 🤖 · NID তথ্য পোর্টাল</footer>
+</div>
+<div class="toast" id="toast"></div>
+
 <script>
-(function(){
-  var API = (location.hostname === '127.0.0.1' || location.hostname === 'localhost' || location.protocol === 'file:')
-    ? 'http://127.0.0.1:8377/'
-    : ''; // লাইভ ডিপ্লয়ে একই সার্ভার থেকে UI ও API চললে relative path
-  var form = document.getElementById('f');
-  var out = document.getElementById('out');
-  form.addEventListener('submit', function(e){
-    e.preventDefault();
-    var nid = document.getElementById('nid').value.trim();
-    var dob = document.getElementById('dob').value;
-    if (!nid || !dob) {
-      out.textContent = 'Both NID number and date of birth are required.\nUsage: ?nid=7314475786&dob=1991-11-07';
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var bn = '০১২৩৪৫৬৭৮৯';
+
+  function toBnDigits(s) {
+    return String(s).replace(/[0-9]/g, function (d) { return bn[+d]; });
+  }
+  function toEnDigits(s) {
+    var out = String(s);
+    for (var i = 0; i < 10; i++) { out = out.split(bn[i]).join(String(i)); }
+    return out;
+  }
+
+  // ===== API base =====
+  function defaultApiBase() {
+    var h = location.hostname, p = location.protocol;
+    if (p === 'file:' || h === '127.0.0.1' || h === 'localhost') { return 'http://127.0.0.1:8377/'; }
+    return '';
+  }
+  function apiBase() {
+    var saved = (localStorage.getItem('nid_api_base') || '').trim();
+    if (saved) { return saved.replace(/\/+$/, '') + '/'; }
+    return defaultApiBase();
+  }
+  function refreshBadge() {
+    var base = apiBase() || location.origin + '/';
+    $('apiBadge').textContent = 'API: ' + base.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    $('apiBase').value = localStorage.getItem('nid_api_base') || '';
+  }
+  refreshBadge();
+
+  // ===== status =====
+  function setStatus(kind, html) {
+    var el = $('status');
+    el.className = 'status show ' + kind;
+    el.innerHTML = html;
+  }
+  function hideStatus() { $('status').className = 'status'; }
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+
+  // ===== labels =====
+  var LABELS = {
+    nid: 'NID / ভোটার নম্বর', dob: 'জন্মতারিখ', nationalId: 'জাতীয় পরিচয়পত্র নম্বর', dateOfBirth: 'জন্মতারিখ (ISO)',
+    day_of_week: 'বার', age: 'বয়স', status: 'কার্ড স্ট্যাটাস', status_raw: 'স্ট্যাটাস (মূল)',
+    box_id: 'বক্স আইডি', comp_id: 'কম্প আইডি', village: 'গ্রাম / মহল্লা', upozila: 'উপজেলা',
+    district: 'জেলা', division: 'বিভাগ', address: 'ঠিকানা', contact_address: 'যোগাযোগ ঠিকানা',
+    voter_area: 'ভোটার এরিয়া'
+  };
+  var ORDER = ['nid', 'dob', 'status', 'day_of_week', 'age', 'village', 'upozila', 'district', 'division', 'box_id', 'comp_id', 'voter_area', 'address', 'contact_address', 'nationalId', 'dateOfBirth'];
+  var WIDE = { address: 1, contact_address: 1 };
+
+  var lastPayload = null;
+
+  function render(payload) {
+    lastPayload = payload;
+    var data = payload.data || {};
+    var card = $('resultCard');
+    card.style.display = 'block';
+    $('resTitle').textContent = data.village || data.voter_area || 'NID রেকর্ড';
+    $('resSub').textContent = (data.district ? data.district + (data.division ? ', ' + data.division : '') : '') + (payload.partial ? ' · আংশিক তথ্য' : '');
+
+    var grid = $('resGrid');
+    grid.innerHTML = '';
+    var keys = ORDER.filter(function (k) { return data[k] !== undefined && data[k] !== '' && data[k] !== null; });
+    Object.keys(data).forEach(function (k) { if (keys.indexOf(k) === -1 && data[k] !== '' && data[k] !== null) { keys.push(k); } });
+    keys.forEach(function (k) {
+      var div = document.createElement('div');
+      div.className = 'field' + (WIDE[k] ? ' wide' : '');
+      var kEl = document.createElement('div'); kEl.className = 'k'; kEl.textContent = LABELS[k] || k;
+      var vEl = document.createElement('div'); vEl.className = 'v'; vEl.textContent = String(data[k]);
+      div.appendChild(kEl); div.appendChild(vEl);
+      grid.appendChild(div);
+    });
+
+    $('rawJson').textContent = JSON.stringify(payload, null, 2);
+  }
+
+  // ===== history =====
+  function getHistory() {
+    try { return JSON.parse(localStorage.getItem('nid_history') || '[]'); } catch (e) { return []; }
+  }
+  function saveHistory(list) { localStorage.setItem('nid_history', JSON.stringify(list.slice(0, 10))); }
+  function addHistory(entry) {
+    var list = getHistory().filter(function (x) { return !(x.nid === entry.nid && x.dob === entry.dob); });
+    list.unshift(entry);
+    saveHistory(list);
+    renderHistory();
+  }
+  function renderHistory() {
+    var list = getHistory();
+    var ul = $('histList');
+    ul.innerHTML = '';
+    if (!list.length) {
+      var li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = 'এখনো কোনো অনুসন্ধান নেই';
+      ul.appendChild(li);
       return;
     }
-    out.textContent = 'Looking up NID ' + nid + ' with DOB ' + dob + ' …';
-    var controller = new AbortController();
-    var timer = setTimeout(function(){ controller.abort(); }, 60000);
-    fetch(API + '?nid=' + encodeURIComponent(nid) + '&dob=' + encodeURIComponent(dob), { signal: controller.signal })
-      .then(function(r){ return r.text(); })
-      .then(function(t){ clearTimeout(timer); out.textContent = t; })
-      .catch(function(err){
-        clearTimeout(timer);
-        if (err && err.name === 'AbortError') {
-          out.textContent = 'The lookup timed out (60s). The external NID service may be unreachable from this environment.';
-        } else {
-          out.textContent = 'Request failed: ' + (err && err.message ? err.message : String(err));
-        }
+    list.forEach(function (x) {
+      var li = document.createElement('li');
+      var meta = document.createElement('span');
+      meta.className = 'meta';
+      meta.textContent = x.nid + ' · ' + x.dob + (x.summary ? ' · ' + x.summary : '');
+      var btn = document.createElement('button');
+      btn.textContent = 'আবার';
+      btn.addEventListener('click', function () {
+        $('nid').value = x.nid;
+        $('dob').value = x.dob;
+        lookup();
       });
+      li.appendChild(meta); li.appendChild(btn);
+      ul.appendChild(li);
+    });
+  }
+  renderHistory();
+
+  $('clearHist').addEventListener('click', function () {
+    localStorage.removeItem('nid_history');
+    renderHistory();
+    toast('হিস্ট্রি মুছে ফেলা হয়েছে');
+  });
+
+  // ===== lookup =====
+  function lookup() {
+    var nid = toEnDigits($('nid').value).trim();
+    var dob = toEnDigits($('dob').value).trim();
+    if (!nid || !dob) {
+      setStatus('error', '⚠️ NID নম্বর এবং জন্মতারিখ দুটোই দিন');
+      return;
+    }
+
+    var btn = $('searchBtn');
+    btn.disabled = true;
+    setStatus('loading', '<span class="spinner"></span>খোঁজা হচ্ছে… (NID সার্ভিস ধীর হলে ৩০–৬০ সেকেন্ড লাগতে পারে)');
+    $('resultCard').style.display = 'none';
+
+    var url = apiBase() + 'api/lookup';
+    var body = JSON.stringify({ nid: nid, dob: dob });
+
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      .then(function (res) {
+        return res.text().then(function (text) {
+          var json = null;
+          try { json = JSON.parse(text); } catch (e) {}
+          return { ok: res.ok, statusCode: res.status, json: json, text: text };
+        });
+      })
+      .then(function (r) {
+        btn.disabled = false;
+        if (!r.json) {
+          setStatus('error', '❌ সার্ভারের উত্তর বোঝা গেল না (HTTP ' + r.statusCode + ')');
+          return;
+        }
+        if (r.json.success || r.json.data) {
+          var partial = r.json.partial;
+          setStatus(partial ? 'warn' : 'ok', (partial ? '⚠️ ' : '✅ ') + (r.json.message || 'তথ্য পাওয়া গেছে'));
+          render(r.json);
+          var d = r.json.data || {};
+          addHistory({ nid: nid, dob: dob, ts: Date.now(), summary: [d.village || d.voter_area, d.district].filter(Boolean).join(', ') });
+        } else {
+          setStatus('error', '❌ ' + (r.json.message || 'কিছু পাওয়া যায়নি'));
+        }
+      })
+      .catch(function (err) {
+        btn.disabled = false;
+        var base = apiBase();
+        setStatus('error', '❌ সার্ভারে সংযোগ করা যায়নি (' + (err && err.message ? err.message : err) + ')। API Base ঠিক আছে কি না দেখুন' + (base ? ': ' + base : ''));
+      });
+  }
+
+  $('searchBtn').addEventListener('click', lookup);
+  ['nid', 'dob'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { lookup(); } });
+  });
+  document.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () { $('dob').focus(); toast('ফরম্যাট: ' + c.getAttribute('data-dob')); });
+  });
+
+  // ===== copy =====
+  $('copyBtn').addEventListener('click', function () {
+    if (!lastPayload) { return; }
+    var text = JSON.stringify(lastPayload, null, 2);
+    var done = function () { toast('JSON কপি হয়েছে'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { toast('কপি করা যায়নি'); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { toast('কপি করা যায়নি'); }
+      ta.remove();
+    }
+  });
+
+  // ===== settings =====
+  $('saveApi').addEventListener('click', function () {
+    var v = $('apiBase').value.trim();
+    if (v) { localStorage.setItem('nid_api_base', v); } else { localStorage.removeItem('nid_api_base'); }
+    refreshBadge();
+    toast('সেভ হয়েছে');
+  });
+  $('resetApi').addEventListener('click', function () {
+    localStorage.removeItem('nid_api_base');
+    $('apiBase').value = '';
+    refreshBadge();
+    toast('রিসেট হয়েছে');
   });
 })();
 </script>
