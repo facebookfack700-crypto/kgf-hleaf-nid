@@ -1104,6 +1104,83 @@ try {
         api_respond($code ?: 200, is_array($decoded) ? $decoded : ['success' => false, 'message' => 'Invalid upstream response']);
     }
 
+    // ---------- GET /api/email-breach?email=... ----------
+    if ($request_path === '/api/email-breach') {
+        $email = trim((string)($_GET['email'] ?? ''));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            api_respond(400, ['status' => 'error', 'message' => 'সঠিক ইমেইল অ্যাড্রেস দিন']);
+        }
+
+        $payload = json_encode([
+            'file' => '/app/rpc/search.telefunc.ts',
+            'name' => 'public_search',
+            'args' => [[
+                'piis' => [[ 'type' => 'email', 'value' => $email, 'pii_id' => '1' ]],
+                'main_breach_id' => '!undefined'
+            ]]
+        ], JSON_UNESCAPED_SLASHES);
+
+        $ch = curl_init('https://databreach.com/_telefunc');
+        if ($ch === false) {
+            api_respond(500, ['status' => 'error', 'message' => 'Curl init failed']);
+        }
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $payload,
+            CURLOPT_HTTPHEADER => [
+                'User-Agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36',
+                'Content-Type: text/plain',
+                'Origin: https://databreach.com',
+                'Referer: https://databreach.com/'
+            ],
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_SSL_VERIFYPEER => false,
+        ]);
+        $response = curl_exec($ch);
+        $curl_error = curl_error($ch);
+        curl_close($ch);
+
+        if ($curl_error) {
+            api_respond(500, ['status' => 'error', 'message' => 'নেটওয়ার্ক এরর: ' . $curl_error]);
+        }
+
+        $decoded = json_decode((string)$response, true);
+        $raw_data = $decoded['return'] ?? $decoded;
+        $results_array = $raw_data['ret']['results'] ?? ($raw_data['results'] ?? (is_array($raw_data) ? $raw_data : []));
+
+        $formatted = [];
+        if (is_array($results_array)) {
+            foreach ($results_array as $item) {
+                if (!is_array($item)) { continue; }
+                $found_types = [];
+                $has_pass = false;
+                foreach (($item['found'] ?? []) as $f) {
+                    if (isset($f['type'])) {
+                        $found_types[] = $f['type'];
+                        if ($f['type'] === 'pass') { $has_pass = true; }
+                    }
+                }
+                $formatted[] = [
+                    'database_name' => $item['label'] ?? ($item['breach_id'] ?? 'অজ্ঞাত ডাটাবেজ'),
+                    'attack_date' => $item['attack_date'] ?? 'তারিখ পাওয়া যায়নি',
+                    'upload_date' => $item['upload_date'] ?? 'N/A',
+                    'has_password' => $has_pass,
+                    'exposed_types' => $found_types,
+                    'description' => isset($item['description_md']) ? strip_tags($item['description_md']) : 'বিবরণ নেই',
+                ];
+            }
+        }
+
+        api_respond(200, [
+            'status' => 'success',
+            'target_email' => $email,
+            'total_breaches' => count($formatted),
+            'is_safe' => count($formatted) === 0,
+            'breaches' => $formatted,
+        ]);
+    }
+
     // ---------- NID অর্ডার প্রক্সি (voter API) ----------
     if (strpos($request_path, '/api/nid/') === 0) {
         $api_key = (string)($_SERVER['HTTP_X_API_KEY'] ?? ($_GET['key'] ?? ''));
@@ -1188,7 +1265,7 @@ try {
     }
 
     if (strpos($request_path, '/api/') === 0) {
-        api_respond(404, ['success' => false, 'message' => 'Unknown API endpoint. Available: /api/lookup, /api/imei, /api/voter-nid, /api/face-verify, /api/nid/order, /api/nid/orders, /api/nid/user-info, /api/nid/download/{orderId}']);
+        api_respond(404, ['success' => false, 'message' => 'Unknown API endpoint. Available: /api/lookup, /api/imei, /api/email-breach, /api/voter-nid, /api/face-verify, /api/nid/order, /api/nid/orders, /api/nid/user-info, /api/nid/download/{orderId}']);
     }
 
     $lookup = new NIDLookup();

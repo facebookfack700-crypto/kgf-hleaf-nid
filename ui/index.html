@@ -72,6 +72,13 @@
   .net{border-radius:999px;padding:3px 12px;font-size:12px;font-weight:700;border:1px solid var(--line);color:var(--muted)}
   .net.yes{background:rgba(46,229,157,.15);color:var(--ok);border-color:rgba(46,229,157,.4)}
   .credit{margin-top:12px;color:var(--muted);font-size:12px}
+  .breach-card{background:var(--panel2);border:1px solid rgba(255,95,122,.25);border-radius:12px;padding:12px;margin-top:10px}
+  .breach-card .db{font-weight:700;color:var(--warn)}
+  .breach-card .meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .breach-card .types{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+  .breach-card .type{border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:11px;color:var(--muted)}
+  .breach-card .type.pass{color:var(--err);border-color:rgba(255,95,122,.4)}
+  .breach-card .desc{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
   .chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted);cursor:pointer;background:var(--panel)}
   .chip:hover{color:var(--pink);border-color:var(--pink)}
@@ -152,6 +159,15 @@
       <div class="nets" id="devNets"></div>
       <div class="credit" id="devCredit"></div>
     </div>
+  </section>
+
+  <section class="card" id="breachCard">
+    <h2>📧 ইমেইল ব্রিচ চেক</h2>
+    <label for="emailInput">ইমেইল অ্যাড্রেস</label>
+    <input type="text" id="emailInput" placeholder="যেমন: you@example.com" autocomplete="off">
+    <button class="primary" id="emailBtn">🔍 চেক করুন</button>
+    <div class="status" id="emailStatus"></div>
+    <div id="breachResult"></div>
   </section>
 
   <section class="card">
@@ -453,6 +469,55 @@
   $('imeiInput').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { $('imeiBtn').click(); }
   });
+
+  // ===== ইমেইল ব্রিচ চেক =====
+  function setEmailStatus(kind, html) {
+    var el = $('emailStatus');
+    el.className = 'status show ' + kind;
+    el.innerHTML = html;
+  }
+  $('emailBtn').addEventListener('click', function () {
+    var email = ($('emailInput').value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { return setEmailStatus('error', '⚠️ সঠিক ইমেইল দিন'); }
+    var btn = $('emailBtn'); btn.disabled = true;
+    setEmailStatus('loading', '<span class="spinner"></span>ব্রিচ ডেটা চেক হচ্ছে…');
+    $('breachResult').innerHTML = '';
+    fetch(apiBase() + 'api/email-breach?email=' + encodeURIComponent(email))
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) {
+        btn.disabled = false;
+        if (!r.ok || r.j.status === 'error') { return setEmailStatus('error', '❌ ' + (r.j.message || 'চেক ব্যর্থ')); }
+        if (r.j.is_safe) { return setEmailStatus('ok', '✅ কোনো ব্রিচ পাওয়া যায়নি'); }
+        setEmailStatus('warn', '⚠️ ' + r.j.total_breaches + ' টি ব্রিচ ডাটাবেজে পাওয়া গেছে');
+        var box = $('breachResult');
+        (r.j.breaches || []).forEach(function (b) {
+          var card = document.createElement('div');
+          card.className = 'breach-card';
+          var db = document.createElement('div'); db.className = 'db'; db.textContent = b.database_name || '';
+          var meta = document.createElement('div'); meta.className = 'meta';
+          meta.textContent = 'আক্রমণ: ' + (b.attack_date || 'N/A') + ' · আপলোড: ' + (b.upload_date || 'N/A') + (b.has_password ? ' · 🔑 পাসওয়ার্ড ফাঁস' : '');
+          card.appendChild(db); card.appendChild(meta);
+          if (b.exposed_types && b.exposed_types.length) {
+            var types = document.createElement('div'); types.className = 'types';
+            b.exposed_types.forEach(function (t) {
+              var s = document.createElement('span');
+              s.className = 'type' + (t === 'pass' ? ' pass' : '');
+              s.textContent = t;
+              types.appendChild(s);
+            });
+            card.appendChild(types);
+          }
+          if (b.description) {
+            var desc = document.createElement('div'); desc.className = 'desc';
+            desc.textContent = String(b.description).slice(0, 300);
+            card.appendChild(desc);
+          }
+          box.appendChild(card);
+        });
+      })
+      .catch(function (e) { btn.disabled = false; setEmailStatus('error', '❌ ' + e.message); });
+  });
+  $('emailInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { $('emailBtn').click(); } });
 
   // ===== settings =====
   $('saveApi').addEventListener('click', function () {
