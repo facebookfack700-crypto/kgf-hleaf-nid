@@ -16,4 +16,7 @@ COPY ["ui/index.html", "/var/www/html/ui/index.html"]
 RUN mkdir -p /var/www/html/cache \
  && chown -R www-data:www-data /var/www/html
 
+# /api/* পাথগুলো index.php-তে রাউট করার জন্য
+RUN { echo '<Directory /var/www/html>'; echo '    FallbackResource /index.php'; echo '</Directory>'; } >> /etc/apache2/apache2.conf
+
 EXPOSE 80
