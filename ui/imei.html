@@ -164,11 +164,7 @@
       nets.appendChild(s);
     });
 
-    var credits = [];
-    if (j.Api_Owner) { credits.push('API: ' + j.Api_Owner); }
-    if (j.Teligram) { credits.push('Telegram: ' + j.Teligram); }
-    if (j.Developer) { credits.push('Developer: ' + j.Developer); }
-    $('devCredit').textContent = credits.join(' · ');
+    $('devCredit').textContent = 'Forhad Khandokar';
   }
 
   $('checkBtn').addEventListener('click', check);
