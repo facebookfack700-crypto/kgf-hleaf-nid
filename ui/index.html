@@ -23,7 +23,7 @@
   .card{background:rgba(10,53,36,.94);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 0 18px rgba(255,47,185,.12);margin-bottom:16px}
   .card h2{margin:0 0 12px;font-size:16px;color:var(--accent);letter-spacing:.3px}
   label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
-  input[type=text],input[type=url]{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:15px;font-family:inherit}
+  input[type=text],input[type=url],select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:15px;font-family:inherit}
   input:focus{outline:1px solid var(--pink)}
   .hint{font-size:12px;color:var(--muted);margin-top:4px}
   .row{display:flex;gap:12px;flex-wrap:wrap}
@@ -66,6 +66,18 @@
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
   .chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted);cursor:pointer;background:var(--panel)}
   .chip:hover{color:var(--pink);border-color:var(--pink)}
+  .voter-card{background:var(--panel2);border:1px solid rgba(255,47,185,.18);border-radius:12px;padding:12px;margin-top:10px}
+  .voter-card .name{font-size:16px;font-weight:700;color:var(--ok)}
+  .voter-card .meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .voter-card .fields{margin-top:8px}
+  .voter-card .actions{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+  @media print{
+    body::before,nav,.card:not(#resultCard),header,footer,.badge,.toast,.chips,button,details{display:none!important}
+    body{background:#fff;color:#000}
+    .card{border:0;box-shadow:none;background:#fff}
+    .field{background:#fff;border:1px solid #ccc}
+    .field .k{color:#555}
+  }
 </style>
 </head>
 <body>
@@ -106,6 +118,7 @@
         <div class="sub" id="resSub"></div>
       </div>
       <div>
+        <button class="small" id="printBtn">🖨 প্রিন্ট</button>
         <button class="small" id="copyBtn">📋 JSON কপি</button>
       </div>
     </div>
@@ -114,6 +127,50 @@
       <summary>কাঁচা JSON দেখুন</summary>
       <pre id="rawJson"></pre>
     </details>
+  </section>
+
+  <section class="card" id="voterCard">
+    <h2>🧾 ভোটার তথ্য দিয়ে সার্চ</h2>
+    <label for="vApiKey">Voter API key</label>
+    <input type="text" id="vApiKey" placeholder="voter_api_..." autocomplete="off">
+    <div class="hint">key শুধু এই ব্রাউজারে রাখা হয়</div>
+    <div class="row">
+      <div>
+        <label for="vDistrict">জেলা *</label>
+        <input type="text" id="vDistrict" placeholder="যেমন: নারায়ণগঞ্জ">
+      </div>
+      <div>
+        <label for="vName">নাম / টেক্সট</label>
+        <input type="text" id="vName" placeholder="যেমন: সুজনা">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="vFather">বাবার নাম</label>
+        <input type="text" id="vFather">
+      </div>
+      <div>
+        <label for="vMother">মায়ের নাম</label>
+        <input type="text" id="vMother">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="vGender">লিঙ্গ</label>
+        <select id="vGender">
+          <option value="">যেকোনো</option>
+          <option value="পুরুষ">পুরুষ</option>
+          <option value="মহিলা">মহিলা</option>
+        </select>
+      </div>
+      <div>
+        <label for="vVillage">গ্রাম</label>
+        <input type="text" id="vVillage">
+      </div>
+    </div>
+    <button class="primary" id="vSearchBtn">🔎 ভোটার খুঁজুন</button>
+    <div class="status" id="vStatus"></div>
+    <div id="vResults"></div>
   </section>
 
   <section class="card">
@@ -336,6 +393,93 @@
       try { document.execCommand('copy'); done(); } catch (e) { toast('কপি করা যায়নি'); }
       ta.remove();
     }
+  });
+
+  // ===== print =====
+  $('printBtn').addEventListener('click', function () { window.print(); });
+
+  // ===== URL থেকে অটো-ফিল (?nid=...&dob=...) =====
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get('nid')) { $('nid').value = q.get('nid'); }
+      if (q.get('dob')) { $('dob').value = q.get('dob'); }
+    } catch (e) {}
+  })();
+
+  // ===== ভোটার সার্চ =====
+  function setVStatus(kind, html) {
+    var el = $('vStatus');
+    el.className = 'status show ' + kind;
+    el.innerHTML = html;
+  }
+  $('vApiKey').value = (localStorage.getItem('voter_api_key') || '').trim();
+  $('vApiKey').addEventListener('change', function () {
+    localStorage.setItem('voter_api_key', $('vApiKey').value.trim());
+  });
+
+  $('vSearchBtn').addEventListener('click', function () {
+    var key = ($('vApiKey').value || '').trim();
+    if (key) { localStorage.setItem('voter_api_key', key); }
+    var district = $('vDistrict').value.trim();
+    if (!district) { return setVStatus('error', '⚠️ জেলা লিখুন'); }
+    setVStatus('loading', '<span class="spinner"></span>ভোটার সার্চ হচ্ছে…');
+    $('vResults').innerHTML = '';
+    var body = {
+      api_key: key,
+      district: district,
+      text: $('vName').value.trim() || null,
+      father: $('vFather').value.trim() || null,
+      mother: $('vMother').value.trim() || null,
+      gender: $('vGender').value || null,
+      village: $('vVillage').value.trim() || null,
+      limit: 20
+    };
+    fetch(apiBase() + 'api/voter-nid', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) {
+        if (!r.ok) { return setVStatus('error', '❌ ' + (r.j.message || 'সার্চ ব্যর্থ')); }
+        var list = r.j.voters || [];
+        if (!list.length) { return setVStatus('warn', 'কোনো ভোটার পাওয়া যায়নি'); }
+        setVStatus('ok', '✅ ' + list.length + ' টি ফলাফল (মোট ' + (r.j.total_found || list.length) + ')');
+        var box = $('vResults');
+        list.forEach(function (v) {
+          var card = document.createElement('div');
+          card.className = 'voter-card';
+          var name = document.createElement('div');
+          name.className = 'name';
+          name.textContent = v.name || 'নাম নেই';
+          var meta = document.createElement('div');
+          meta.className = 'meta';
+          meta.textContent = [v.voter_no, v.district || district, v.upazila].filter(Boolean).join(' · ');
+          card.appendChild(name); card.appendChild(meta);
+
+          var grid = document.createElement('div');
+          grid.className = 'grid fields';
+          Object.keys(v).forEach(function (k) {
+            if (v[k] === null || v[k] === '' || k === 'name') { return; }
+            var f = document.createElement('div'); f.className = 'field';
+            var kk = document.createElement('div'); kk.className = 'k'; kk.textContent = k;
+            var vv = document.createElement('div'); vv.className = 'v'; vv.textContent = String(v[k]);
+            f.appendChild(kk); f.appendChild(vv); grid.appendChild(f);
+          });
+          card.appendChild(grid);
+
+          if (v.voter_no && v.dob) {
+            var acts = document.createElement('div'); acts.className = 'actions';
+            var btn = document.createElement('button'); btn.className = 'small'; btn.textContent = '🪪 NID তথ্য দেখুন';
+            btn.addEventListener('click', function () {
+              $('nid').value = v.voter_no;
+              $('dob').value = v.dob;
+              $('resultCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+              lookup();
+            });
+            acts.appendChild(btn); card.appendChild(acts);
+          }
+          box.appendChild(card);
+        });
+      })
+      .catch(function (e) { setVStatus('error', '❌ ' + e.message); });
   });
 
   // ===== settings =====
