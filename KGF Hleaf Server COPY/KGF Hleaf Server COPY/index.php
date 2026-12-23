@@ -1107,9 +1107,10 @@ try {
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         } else {
             echo json_encode([
-                'code' => 429,
+                'code' => 502,
                 'success' => false,
-                'message' => 'All accounts reached daily limit'
+                'message' => $address_result['message'] ?? 'NID lookup failed',
+                'note' => 'land.gov.bd enrichment-এর জন্য কোনো accounts.json নেই'
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         }
         exit;
