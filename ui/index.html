@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NID Lookup UI</title>
+<style>
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#07301f;color:#e8f5e9;max-width:560px;margin:40px auto;padding:0 16px}
+  h1{color:#00e5ff}
+  label{display:block;margin:10px 0 4px}
+  input[type=text],input[type=date]{width:220px;padding:8px;border:1px solid #ff2fb9;border-radius:8px;background:#0b3a28;color:#e8f5e9}
+  button{padding:10px 16px;border:1px solid #00e5ff;background:#123f2e;color:#00e5ff;border-radius:8px;cursor:pointer}
+  pre{white-space:pre-wrap;background:#0b3a28;border:1px solid #ff2fb9;border-radius:8px;padding:12px;color:#e8f5e9}
+  .hint{color:#9dc7ae;font-size:13px}
+</style>
+</head>
+<body>
+<h1>NID Lookup</h1>
+<p class="hint">Enter an NID number and date of birth, then submit. The lookup is sent to the local KGF Hleaf Server API.</p>
+<form id="f">
+  <label for="nid">NID number</label>
+  <input type="text" id="nid" placeholder="7314475786">
+  <label for="dob">Date of birth</label>
+  <input type="date" id="dob">
+  <button type="submit">Lookup</button>
+</form>
+<pre id="out">Response will appear here…</pre>
+<script>
+(function(){
+  var API = (location.hostname === '127.0.0.1' || location.hostname === 'localhost' || location.protocol === 'file:')
+    ? 'http://127.0.0.1:8377/'
+    : ''; // লাইভ ডিপ্লয়ে একই সার্ভার থেকে UI ও API চললে relative path
+  var form = document.getElementById('f');
+  var out = document.getElementById('out');
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var nid = document.getElementById('nid').value.trim();
+    var dob = document.getElementById('dob').value;
+    if (!nid || !dob) {
+      out.textContent = 'Both NID number and date of birth are required.\nUsage: ?nid=7314475786&dob=1991-11-07';
+      return;
+    }
+    out.textContent = 'Looking up NID ' + nid + ' with DOB ' + dob + ' …';
+    var controller = new AbortController();
+    var timer = setTimeout(function(){ controller.abort(); }, 60000);
+    fetch(API + '?nid=' + encodeURIComponent(nid) + '&dob=' + encodeURIComponent(dob), { signal: controller.signal })
+      .then(function(r){ return r.text(); })
+      .then(function(t){ clearTimeout(timer); out.textContent = t; })
+      .catch(function(err){
+        clearTimeout(timer);
+        if (err && err.name === 'AbortError') {
+          out.textContent = 'The lookup timed out (60s). The external NID service may be unreachable from this environment.';
+        } else {
+          out.textContent = 'Request failed: ' + (err && err.message ? err.message : String(err));
+        }
+      });
+  });
+})();
+</script>
+</body>
+</html>

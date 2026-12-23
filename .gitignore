@@ -1,0 +1,20 @@
+# গোপন তথ্য
+accounts.json
+accounts.json.bak
+.env.secrets
+
+# ডিবাগ স্ক্রিপ্ট (গোপন key থাকতে পারে)
+debug_*.php
+
+# রানটাইম
+cache/
+error.log
+last_template.json
+last_template.html
+last_validate.json
+server.log
+lookup_result.json
+working_account.json
+
+# ডিবাগ আর্টিফ্যাক্ট
+nid_success.json
