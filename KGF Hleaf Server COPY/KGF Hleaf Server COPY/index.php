@@ -1103,6 +1103,16 @@ try {
         $b_ocr_key = getenv('OCR_API_KEY') ?: '';
         $b_tess = '/usr/bin/tesseract';
 
+        // একবার পাওয়া সনদ স্থায়ী ক্যাশে রাখা হয় (গোপন তথ্য git-এ যায় না)
+        $cache_dir = __DIR__ . '/cache/birth';
+        $cache_file = $cache_dir . '/' . $brn . '_' . $dob_iso . '.json';
+        if (file_exists($cache_file)) {
+            $cached = json_decode((string)file_get_contents($cache_file), true);
+            if (is_array($cached) && !empty($cached['certificate_text'])) {
+                api_respond(200, $cached);
+            }
+        }
+
         $b_post = function ($url, $fields) use ($b_cookie, $b_jar, $b_ua) {
             $cmd = 'curl -s -m 60 --http1.1 -A ' . escapeshellarg($b_ua)
                 . ' -H ' . escapeshellarg('Cookie: ' . $b_cookie)
@@ -1174,12 +1184,15 @@ try {
         @unlink($b_jar);
 
         if ($found_text !== null && strpos($found_text, 'জন্ম নিবন্ধন সনদ') !== false) {
-            api_respond(200, [
+            $ok = [
                 'status' => true,
                 'brn' => $brn,
                 'dob' => $dob_iso,
                 'certificate_text' => $found_text,
-            ]);
+            ];
+            if (!is_dir($cache_dir)) { @mkdir($cache_dir, 0775, true); }
+            @file_put_contents($cache_file, json_encode($ok, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            api_respond(200, $ok);
         }
         if (!$source_ok) {
             api_respond(502, [
