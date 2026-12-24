@@ -172,11 +172,19 @@
 
   <section class="card" id="birthCard">
     <h2>🎓 জন্ম নিবন্ধন যাচাই</h2>
-    <div class="hint" style="margin-bottom:10px">BRN (১৭ ডিজিট) ও জন্মতারিখ দিন; ক্যাপচা নিজে দেখে লিখুন। নিচের ফ্রেমে সরাসরি সার্ভিস চলে।</div>
-    <iframe src="https://prank-call.kesug.com/birth.php" title="জন্ম নিবন্ধন যাচাই" loading="lazy" style="width:100%;height:560px;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
-    <div style="margin-top:10px">
-      <a href="https://prank-call.kesug.com/birth.php" target="_blank" rel="noopener" style="color:var(--pink);font-size:13px">↗ নতুন ট্যাবে খুলুন (ফ্রেম না লোড হলে)</a>
+    <div class="row">
+      <div>
+        <label for="birthBrn">জন্ম নিবন্ধন নম্বর (BRN)</label>
+        <input type="text" id="birthBrn" inputmode="numeric" maxlength="17" placeholder="১৭ ডিজিট, যেমন: 19857214711106311" autocomplete="off">
+      </div>
+      <div>
+        <label for="birthDob">জন্মতারিখ</label>
+        <input type="text" id="birthDob" placeholder="DD/MM/YYYY বা YYYY-MM-DD" autocomplete="off">
+      </div>
     </div>
+    <button class="primary" id="birthBtn">🎓 সনদ খুঁজুন</button>
+    <div class="status" id="birthStatus"></div>
+    <div id="birthResult"></div>
   </section>
 
   <section class="card">
@@ -527,6 +535,65 @@
       .catch(function (e) { btn.disabled = false; setEmailStatus('error', '❌ ' + e.message); });
   });
   $('emailInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { $('emailBtn').click(); } });
+
+  // ===== জন্ম নিবন্ধন যাচাই =====
+  function setBirthStatus(kind, html) {
+    var el = $('birthStatus');
+    el.className = 'status show ' + kind;
+    el.innerHTML = html;
+  }
+  function parseBirthText(t) {
+    var get = function (re) { var m = t.match(re); return m ? m[1].trim() : ''; };
+    var lines = [
+      ['নাম (বাংলা)', get(/নাম:\s*([^\n]+?)\s*Name:/)],
+      ['নাম (ইংরেজি)', get(/Name:\s*([^\n]+?)\s*মাতা:/)],
+      ['পিতা', get(/পিতা:\s*([^\n]+?)\s*Father:/)],
+      ['পিতা (ইংরেজি)', get(/Father:\s*([^\n]+?)\s*পিতার/)] ,
+      ['মাতা', get(/মাতা:\s*([^\n]+?)\s*Mother:/)],
+      ['মাতা (ইংরেজি)', get(/Mother:\s*([^\n]+?)\s*মাতার/)],
+      ['জন্মতারিখ', get(/Date of Birth:\s*([0-9/]+)/)],
+      ['লিঙ্গ', get(/Sex\s*:\s*([A-Za-z]+)/)],
+      ['জন্মস্থান', get(/জন্মস্থান:\s*([^\n]+?)\s*Place of Birth:/)],
+      ['স্থায়ী ঠিকানা', get(/স্থায়ী ঠিকানা:\s*([^\n]+?)\s*Permanent\s*Address:/)],
+      ['নিবন্ধনের তারিখ', get(/Date of Registration\s*([0-9/]+)/)],
+      ['ইস্যুর তারিখ', get(/Date of Issuance\s*([0-9/]+)/)],
+      ['BRN', get(/Birth Registration Number\s*(\d+)/)]
+    ].filter(function (x) { return x[1]; });
+    return lines;
+  }
+  $('birthBtn').addEventListener('click', function () {
+    var brn = toEnDigits($('birthBrn').value).replace(/\D/g, '');
+    var dob = toEnDigits($('birthDob').value).trim();
+    if (!/^\d{17}$/.test(brn) || !dob) { return setBirthStatus('error', '⚠️ ১৭ ডিজিটের BRN ও জন্মতারিখ দিন'); }
+    var btn = $('birthBtn'); btn.disabled = true;
+    setBirthStatus('loading', '<span class="spinner"></span>জন্ম নিবন্ধন সনদ খোঁজা হচ্ছে…');
+    $('birthResult').innerHTML = '';
+    fetch(apiBase() + 'api/birth?brn=' + encodeURIComponent(brn) + '&dob=' + encodeURIComponent(dob))
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) {
+        btn.disabled = false;
+        if (!r.ok || !r.j.status) { return setBirthStatus('error', '❌ ' + (r.j.message || 'সনদ পাওয়া যায়নি')); }
+        setBirthStatus('ok', '✅ জন্ম নিবন্ধন সনদ পাওয়া গেছে');
+        var rows = parseBirthText(r.j.certificate_text || '');
+        var grid = document.createElement('div'); grid.className = 'grid';
+        rows.forEach(function (row) {
+          var f = document.createElement('div'); f.className = 'field';
+          var k = document.createElement('div'); k.className = 'k'; k.textContent = row[0];
+          var v = document.createElement('div'); v.className = 'v'; v.textContent = row[1];
+          f.appendChild(k); f.appendChild(v); grid.appendChild(f);
+        });
+        $('birthResult').appendChild(grid);
+        var det = document.createElement('details');
+        det.style.marginTop = '12px';
+        var sum = document.createElement('summary'); sum.textContent = 'সনদের পুরো লেখা দেখুন';
+        var pre = document.createElement('pre'); pre.textContent = r.j.certificate_text || '';
+        det.appendChild(sum); det.appendChild(pre);
+        $('birthResult').appendChild(det);
+      })
+      .catch(function (e) { btn.disabled = false; setBirthStatus('error', '❌ ' + e.message); });
+  });
+  $('birthBrn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { $('birthBtn').click(); } });
+  $('birthDob').addEventListener('keydown', function (e) { if (e.key === 'Enter') { $('birthBtn').click(); } });
 
   // ===== settings =====
   $('saveApi').addEventListener('click', function () {

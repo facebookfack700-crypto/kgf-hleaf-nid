@@ -1081,6 +1081,113 @@ try {
         ]);
     }
 
+    // ---------- GET /api/birth?brn=...&dob=... ----------
+    if ($request_path === '/api/birth') {
+        $brn = preg_replace('/\D/', '', (string)($_GET['brn'] ?? ''));
+        $dob = trim((string)($_GET['dob'] ?? ''));
+        if (!preg_match('/^\d{17}$/', $brn) || $dob === '') {
+            api_respond(400, ['status' => false, 'message' => '17-ডিজিটের BRN ও জন্মতারিখ দিন']);
+        }
+        if (preg_match('#^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$#', $dob, $dm)) {
+            $dob_iso = sprintf('%04d-%02d-%02d', $dm[3], $dm[2], $dm[1]);
+            $dob_raw = sprintf('%02d/%02d/%04d', $dm[2], $dm[1], $dm[3]);
+        } else {
+            $dob_iso = $dob;
+            $dob_raw = $dob;
+        }
+
+        $b_base = getenv('BIRTH_SOURCE_BASE') ?: 'https://prank-call.kesug.com';
+        $b_cookie = getenv('BIRTH_SOURCE_COOKIE') ?: '__test=a4ab21be42c5ca6d5fd36f5acf1e2be0';
+        $b_jar = sys_get_temp_dir() . '/birth_sess_' . getmypid() . '_' . mt_rand(1000, 9999) . '.txt';
+        $b_ua = 'Mozilla/5.0';
+        $b_ocr_key = getenv('OCR_API_KEY') ?: '';
+        $b_tess = '/usr/bin/tesseract';
+
+        $b_post = function ($url, $fields) use ($b_cookie, $b_jar, $b_ua) {
+            $cmd = 'curl -s -m 60 --http1.1 -A ' . escapeshellarg($b_ua)
+                . ' -H ' . escapeshellarg('Cookie: ' . $b_cookie)
+                . ' -c ' . escapeshellarg($b_jar) . ' -b ' . escapeshellarg($b_jar)
+                . ' -X POST ' . escapeshellarg($url);
+            foreach ($fields as $k => $v) {
+                $cmd .= ' --data-urlencode ' . escapeshellarg($k . '=' . $v);
+            }
+            return (string)shell_exec($cmd . ' 2>/dev/null');
+        };
+
+        $b_solve_captcha = function ($png) use ($b_ocr_key, $b_tess) {
+            $cands = [];
+            if ($b_ocr_key !== '') {
+                $b64 = base64_encode((string)file_get_contents($png));
+                $cmd = 'curl -s -m 30 -X POST https://api.ocr.space/parse/image'
+                    . ' --data-urlencode ' . escapeshellarg('apikey=' . $b_ocr_key)
+                    . ' --data-urlencode "language=eng"'
+                    . ' --data-urlencode ' . escapeshellarg('base64Image=data:image/png;base64,' . $b64)
+                    . ' --data-urlencode "OCREngine=2" --data-urlencode "scale=true" 2>/dev/null';
+                $j = json_decode((string)shell_exec($cmd), true);
+                $txt = preg_replace('/[^a-zA-Z0-9]/', '', trim($j['ParsedResults'][0]['ParsedText'] ?? ''));
+                if (strlen($txt) >= 3) { $cands[] = $txt; }
+            }
+            if (is_executable($b_tess)) {
+                foreach ([7, 8, 13, 6] as $psm) {
+                    $txt = preg_replace('/[^a-zA-Z0-9]/', '', trim((string)shell_exec(
+                        escapeshellarg($b_tess) . ' ' . escapeshellarg($png) .
+                        ' - --psm ' . $psm . ' -c tessedit_char_whitelist=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 2>/dev/null'
+                    )));
+                    if (strlen($txt) >= 3 && !in_array($txt, $cands, true)) { $cands[] = $txt; }
+                }
+            }
+            return $cands;
+        };
+
+        $attempts = [];
+        $found_text = null;
+        $used_answer = null;
+        for ($round = 1; $round <= 8 && $found_text === null; $round++) {
+            @unlink($b_jar);
+            $res = $b_post($b_base . '/birth.php?step=search', ['brn' => $brn, 'dob' => $dob_raw]);
+            if (!preg_match('/name="capId" value="([^"]+)"/', $res, $cap)
+                || !preg_match('/src="data:image\/png;base64,([^"]+)"/', $res, $img)) {
+                $attempts[] = ['round' => $round, 'note' => 'captcha/challenge unavailable'];
+                continue;
+            }
+            $png = sys_get_temp_dir() . '/birth_cap_' . getmypid() . '_' . $round . '.png';
+            file_put_contents($png, base64_decode($img[1]));
+            $cands = $b_solve_captcha($png);
+            @unlink($png);
+            foreach ($cands as $ans) {
+                $res = $b_post($b_base . '/birth.php?step=captcha', [
+                    'capId' => $cap[1], 'brn' => $brn, 'dob' => $dob_iso, 'captchaAns' => $ans,
+                ]);
+                $wrong = strpos($res, 'ক্যাপচা সঠিক হয়নি') !== false;
+                $expired = strpos($res, 'মেয়াদোত্তীর্ণ') !== false;
+                $attempts[] = ['round' => $round, 'answer' => $ans, 'wrong' => $wrong, 'expired' => $expired];
+                if (!$wrong && !$expired) {
+                    $found_text = html_entity_decode(trim(preg_replace('/\s+/', ' ', strip_tags(preg_replace('#<script.*?</script>|<style.*?</style>#s', ' ', $res)))), ENT_QUOTES, 'UTF-8');
+                    $used_answer = $ans;
+                    break;
+                }
+                if ($expired) { break; }
+            }
+        }
+        @unlink($b_jar);
+
+        if ($found_text !== null && strpos($found_text, 'জন্ম নিবন্ধন সনদ') !== false) {
+            api_respond(200, [
+                'status' => true,
+                'brn' => $brn,
+                'dob' => $dob_iso,
+                'certificate_text' => $found_text,
+            ]);
+        }
+        api_respond(404, [
+            'status' => false,
+            'brn' => $brn,
+            'dob' => $dob_iso,
+            'message' => 'জন্ম নিবন্ধন তথ্য পাওয়া যায়নি বা ক্যাপচা সমাধান করা যায়নি',
+            'attempts' => $attempts,
+        ]);
+    }
+
     // ---------- GET /api/imei?imei=... ----------
     if ($request_path === '/api/imei') {
         $imei = preg_replace('/[^0-9]/', '', (string)($_GET['imei'] ?? ''));
@@ -1265,7 +1372,7 @@ try {
     }
 
     if (strpos($request_path, '/api/') === 0) {
-        api_respond(404, ['success' => false, 'message' => 'Unknown API endpoint. Available: /api/lookup, /api/imei, /api/email-breach, /api/voter-nid, /api/face-verify, /api/nid/order, /api/nid/orders, /api/nid/user-info, /api/nid/download/{orderId}']);
+        api_respond(404, ['success' => false, 'message' => 'Unknown API endpoint. Available: /api/lookup, /api/imei, /api/email-breach, /api/birth, /api/voter-nid, /api/face-verify, /api/nid/order, /api/nid/orders, /api/nid/user-info, /api/nid/download/{orderId}']);
     }
 
     $lookup = new NIDLookup();
