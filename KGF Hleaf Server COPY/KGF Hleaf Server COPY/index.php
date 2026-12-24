@@ -1142,6 +1142,7 @@ try {
         $attempts = [];
         $found_text = null;
         $used_answer = null;
+        $source_ok = false;
         for ($round = 1; $round <= 8 && $found_text === null; $round++) {
             @unlink($b_jar);
             $res = $b_post($b_base . '/birth.php?step=search', ['brn' => $brn, 'dob' => $dob_raw]);
@@ -1150,6 +1151,7 @@ try {
                 $attempts[] = ['round' => $round, 'note' => 'captcha/challenge unavailable'];
                 continue;
             }
+            $source_ok = true;
             $png = sys_get_temp_dir() . '/birth_cap_' . getmypid() . '_' . $round . '.png';
             file_put_contents($png, base64_decode($img[1]));
             $cands = $b_solve_captcha($png);
@@ -1177,6 +1179,15 @@ try {
                 'brn' => $brn,
                 'dob' => $dob_iso,
                 'certificate_text' => $found_text,
+            ]);
+        }
+        if (!$source_ok) {
+            api_respond(502, [
+                'status' => false,
+                'brn' => $brn,
+                'dob' => $dob_iso,
+                'message' => 'জন্ম নিবন্ধন সার্ভিস সাময়িকভাবে অনুপলব্ধ — একটু পরে আবার চেষ্টা করুন',
+                'source_unavailable' => true,
             ]);
         }
         api_respond(404, [
